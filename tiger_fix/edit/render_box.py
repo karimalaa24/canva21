@@ -3,11 +3,11 @@
 (heap + caption excluded), then the burned-in caption is put back on top. Free, local."""
 import cv2, numpy as np, subprocess, sys
 src, out = sys.argv[1:3]; A0, A1 = 660, 702
-f0 = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660.png'); F = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660_filled_v2.png')
+f0 = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660.png'); F = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660_filled_v6.png')
 H, W = f0.shape[:2]
 heap = (np.abs(F.astype(int) - f0.astype(int)).sum(2) > 6).astype(np.uint8); heap[:995] = 0
 heap = cv2.morphologyEx(heap, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-Q = np.array([[45, 1035], [868, 1040], [1065, 1525], [68, 1592]], np.int32); qm = np.zeros((H, W), np.uint8); cv2.fillPoly(qm, [Q], 1)
+sys.path.insert(0, '/home/user/canva21/tiger_fix/edit'); import box_relay as br; qm = np.zeros((H, W), np.uint8); cv2.fillPoly(qm, [br.P], 1)
 heap = np.maximum(heap, qm)
 excl = cv2.dilate(heap, np.ones((25, 25), np.uint8)); excl[1250:1420, :] = 1
 g0 = cv2.cvtColor(f0, cv2.COLOR_BGR2GRAY); sift = cv2.SIFT_create(3000); k0, d0 = sift.detectAndCompute(g0, (1 - excl) * 255)

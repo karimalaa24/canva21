@@ -5,6 +5,7 @@ usage: coal_real.py frame.png out.png PIECE LEN ANG CX CY [SQ]"""
 import cv2, numpy as np, sys
 sys.path.insert(0, '/home/user/canva21/tiger_fix/edit'); import coal_piece as cp
 LMEAN, WARM = 70.0, 17.0
+VEIN_A, VEIN_B = 137.6, 155.2
 P = '/home/user/canva21/.claude/skills/product-ad-fidelity/assets/box_masters/pieces/'
 def piece_rgba(name, L, ang, sq, flip=False):
     p = cv2.imread(P + name + '.png', -1)
@@ -29,6 +30,12 @@ def piece_rgba(name, L, ang, sq, flip=False):
     L8 = np.clip(lab[..., 0], 0, 255).astype(np.uint8); lab[..., 0] = cv2.createCLAHE(2.2, (6, 6)).apply(L8).astype(np.float32) * 0.45 + lab[..., 0] * 0.55
     rgb = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
     import veins as vn; rgb = vn.gold_veins(np.clip(rgb, 0, 255).astype(np.uint8), (a > 0.5).astype(np.uint8), gain=24, gold=20, rad=5).astype(np.float32)
+    # vein colour = the approved box heap's warm gold (measured LAB a 137.6, b 155.2)
+    lab = cv2.cvtColor(np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB).astype(np.float32); sel = a > 0.5
+    Lm, L9 = np.percentile(lab[..., 0][sel], 55), np.percentile(lab[..., 0][sel], 92)
+    v = np.clip((lab[..., 0] - Lm) / (L9 - Lm + 1e-3), 0, 1) * sel; vs = v > 0.6
+    lab[..., 1] += v * (VEIN_A - lab[..., 1][vs].mean()); lab[..., 2] += v * (VEIN_B - lab[..., 2][vs].mean()); lab[..., 0] -= v * 10
+    rgb = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
     h, w = a.shape; D = int(np.hypot(h, w)) + 60; C = np.zeros((D, D, 4), np.float32); oy, ox = (D - h) // 2, (D - w) // 2
     C[oy:oy + h, ox:ox + w, :3] = rgb; C[oy:oy + h, ox:ox + w, 3] = a
     C = cv2.warpAffine(C, cv2.getRotationMatrix2D((D / 2, D / 2), ang, 1), (D, D), flags=cv2.INTER_CUBIC)
