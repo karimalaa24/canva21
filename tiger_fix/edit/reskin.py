@@ -68,3 +68,15 @@ def tiger_texture_real(H, W, center, name='A_01', length=760, ang_src=None, ang_
     T1 = np.float32([[1, 0, center[0]], [0, 1, center[1]], [0, 0, 1]])
     M = (T1 @ R2 @ S @ R1 @ T0)[:2]
     return cv2.warpAffine(tex, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+
+def tiger_texture_heap(H, W, center, box=(380, 185, 880, 320), ang_src=8.0, ang_dst=23.0, length=780, width=230):
+    """material from ONE piece of the APPROVED Tiger heap (box_masters beethoven_04 = the heap used in the box scene)"""
+    a = cv2.imread('/home/user/canva21/.claude/skills/product-ad-fidelity/assets/box_masters/beethoven_04.png', -1)[..., :3]
+    x0, y0, x1, y1 = box; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    sx = length / (x1 - x0); sy = width / (y1 - y0)
+    th = np.deg2rad(-ang_src); R1 = np.float32([[np.cos(th), -np.sin(th), 0], [np.sin(th), np.cos(th), 0], [0, 0, 1]])
+    S = np.float32([[sx, 0, 0], [0, sy, 0], [0, 0, 1]]); T0 = np.float32([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]])
+    th2 = np.deg2rad(-ang_dst); R2 = np.float32([[np.cos(th2), -np.sin(th2), 0], [np.sin(th2), np.cos(th2), 0], [0, 0, 1]])
+    T1 = np.float32([[1, 0, center[0]], [0, 1, center[1]], [0, 0, 1]])
+    M = (T1 @ R2 @ S @ R1 @ T0)[:2]
+    return cv2.warpAffine(a, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)

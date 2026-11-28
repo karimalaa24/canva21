@@ -1,4 +1,4 @@
-"""v3 (approved REAL cut-out A_02, approved Tiger colour model): re-skin the plate's own wood piece with the real Tiger material on frames 357-419; audio copied. (box scene handled separately)"""
+"""v4 (material from one piece of the approved beethoven_04 Tiger heap = same pieces as the box scene): re-skin the plate's own wood piece with the real Tiger material on frames 357-419; audio copied. (box scene handled separately)"""
 import cv2, numpy as np, subprocess, sys
 sys.path.insert(0, '/home/user/canva21/tiger_fix/edit'); import reskin as rk, veins as vn
 src, out = sys.argv[1:3]; A0, A1 = 357, 420
@@ -10,7 +10,7 @@ while True:
     r, f = v.read()
     if not r: break
     if A0 <= i < A1:
-        if m is None: m = rk.wood_mask(f); ys, xs = np.where(m > 0); tex = rk.tiger_texture_real(H, W, (xs.mean(), ys.mean()), 'A_02'); me = cv2.erode(m, np.ones((5, 5), np.uint8))
-        f = vn.gold_veins(rk.reskin(f, m, tex, Lmean=58), me, gain=32, gold=22)
+        if m is None: m = rk.wood_mask(f); ys, xs = np.where(m > 0); tex = rk.tiger_texture_heap(H, W, (xs.mean(), ys.mean()), (380, 185, 880, 320), 8.0); me = cv2.erode(m, np.ones((5, 5), np.uint8))
+        f = vn.gold_veins(rk.reskin(f, m, tex, Lmean=58), me, gain=26, gold=18)
     p.stdin.write(f.tobytes()); i += 1
 p.stdin.close(); p.wait(); print('frames', i)
