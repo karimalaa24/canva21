@@ -8,15 +8,17 @@ def empty_box(f):
     m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [P], 1)
     lab = cv2.cvtColor(f, cv2.COLOR_BGR2LAB).astype(np.float32)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    cream_px = (lab[..., 0] > 175) & (yy < 1140)                       # original back-wall lining stays as it is
+    cream_px = yy < 1060                                                  # back-wall lining above this straight line stays original                       # original back-wall lining stays as it is
     m = m * (~cream_px).astype(np.uint8)
     cream = np.median(ff[1040:1080, 150:750].reshape(-1, 3), 0)
     faceR = np.median(ff[1150:1200, 930:944].reshape(-1, 3), 0); faceL = np.median(ff[1460:1540, 104:113].reshape(-1, 3), 0)
     # back wall face continues down and darkens toward the floor
-    t = np.clip((yy - 1035) / 140, 0, 1); back = cream[None, None, :] * (0.95 - 0.6 * t)[..., None]
+    t = np.clip((yy - 1035) / 140, 0, 1)
+    colc = cv2.GaussianBlur(np.median(ff[1050:1060, :, :], axis=0)[None], (0, 0), 18)[0]   # lining colour of each column at the line, smoothed
+    back = colc[None, :, :] * (1.0 - 0.5 * np.clip((yy - 1062) / 110, 0, 1))[..., None]
     # side faces: dark leather in shadow, blended in near the side lines
     xr = 873 + (yy - 1035) * 0.55; xl = 45 + (yy - 1035) * 0.167
-    wr = np.clip(1 - (xr - xx) / 30, 0, 1)[..., None]; wl = np.clip(1 - (xx - xl) / 30, 0, 1)[..., None]
+    wr = np.clip(1.4 - (xr - xx) / 40, 0, 1)[..., None]; wl = np.clip(1.4 - (xx - xl) / 40, 0, 1)[..., None]
     floor = np.array([18, 20, 24.])[None, None, :] * np.ones((H, W, 1))
     fill = floor * (1 - t[..., None]) + back * t[..., None] * 0 + floor * 0
     fill = np.where((yy < 1175)[..., None], back, floor)
