@@ -1,0 +1,98 @@
+"""Coal scene v5: ONE whole REAL approved Tiger cut-out (box_masters/pieces) lying on the coal instead of the AI chip.
+Real outline + real colours; only scene light is added: warm key from the left like the plate, orange coal bounce on the
+underside, a thin darker side face (thickness), contact shadow on the coal, plate grain. Free, local.
+usage: coal_real.py frame.png out.png PIECE LEN ANG CX CY [SQ]"""
+import cv2, numpy as np, sys
+sys.path.insert(0, '/home/user/canva21/tiger_fix/edit'); import coal_piece as cp
+LMEAN, WARM = 70.0, 17.0
+P = '/home/user/canva21/.claude/skills/product-ad-fidelity/assets/box_masters/pieces/'
+def piece_rgba(name, L, ang, sq, flip=False):
+    p = cv2.imread(P + name + '.png', -1)
+    if flip: p = p[:, ::-1].copy()
+    a = p[..., 3].astype(np.float32) / 255; hs = cv2.cvtColor(p[..., :3], cv2.COLOR_BGR2HSV)
+    pale = ((hs[..., 2] > 150) & (hs[..., 1] < 70)).astype(np.uint8)                       # white photo fringe / pale cut face
+    a[cv2.dilate(pale, np.ones((3, 3), np.uint8)) > 0] = 0
+    a = cv2.erode((a > 0.5).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.float32)
+    n, l, st, _ = cv2.connectedComponentsWithStats(a.astype(np.uint8)); a = (l == 1 + int(np.argmax(st[1:, 4]))).astype(np.float32)
+    rgb = cv2.inpaint(p[..., :3], ((1 - a) * 255).astype(np.uint8), 5, cv2.INPAINT_TELEA)  # no fringe colour bleeding at the edge
+    ys, xs = np.where(a > 0.5); pts = np.column_stack([xs, ys]).astype(np.float32) - [xs.mean(), ys.mean()]
+    ev, evec = np.linalg.eigh(np.cov(pts.T)); ax = evec[:, 1]; native = np.degrees(np.arctan2(-ax[1], ax[0]))   # visual angle, CCW positive
+    native = (native + 90) % 180 - 90
+    target_pre = np.degrees(np.arctan(np.tan(np.radians(ang)) / sq))                         # so that after the squash the axis is at ang
+    ang = target_pre - native
+    h, w = a.shape; s = L / max(h, w)
+    rgb = cv2.resize(rgb, (int(w * s), int(h * s)), interpolation=cv2.INTER_LANCZOS4).astype(np.float32)
+    a = cv2.resize(a, (int(w * s), int(h * s)), interpolation=cv2.INTER_LINEAR)
+    rgb = rgb + 0.45 * (rgb - cv2.GaussianBlur(rgb, (0, 0), 2.2))                               # restore crispness after upscaling
+    lab = cv2.cvtColor(np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB).astype(np.float32); sel = a > 0.5
+    lab[..., 0] = (lab[..., 0] - lab[..., 0][sel].mean()) * 1.15 + LMEAN; lab[..., 1] = 128 + (lab[..., 1] - 128) * 0.55 + 4; lab[..., 2] += WARM   # warm coal-room light on the real piece
+    L8 = np.clip(lab[..., 0], 0, 255).astype(np.uint8); lab[..., 0] = cv2.createCLAHE(2.2, (6, 6)).apply(L8).astype(np.float32) * 0.45 + lab[..., 0] * 0.55
+    rgb = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
+    import veins as vn; rgb = vn.gold_veins(np.clip(rgb, 0, 255).astype(np.uint8), (a > 0.5).astype(np.uint8), gain=24, gold=20, rad=5).astype(np.float32)
+    h, w = a.shape; D = int(np.hypot(h, w)) + 60; C = np.zeros((D, D, 4), np.float32); oy, ox = (D - h) // 2, (D - w) // 2
+    C[oy:oy + h, ox:ox + w, :3] = rgb; C[oy:oy + h, ox:ox + w, 3] = a
+    C = cv2.warpAffine(C, cv2.getRotationMatrix2D((D / 2, D / 2), ang, 1), (D, D), flags=cv2.INTER_CUBIC)
+    C = cv2.resize(C, (D, int(D * sq)), interpolation=cv2.INTER_AREA)
+    C[..., 3] = cv2.GaussianBlur(np.clip(C[..., 3], 0, 1), (0, 0), 0.9)
+    return C
+def compose(f, clean, C, cx, cy, Lgain=1.0):
+    H, W = f.shape[:2]; m = cv2.GaussianBlur(cp.ai_mask(H, W).astype(np.float32) / 255, (0, 0), 3)[..., None]
+    g = cv2.GaussianBlur(np.random.default_rng(4).normal(0, 1, (H, W)).astype(np.float32), (0, 0), 0.8)[..., None] * 3.5
+    clean = clean.astype(np.float32) + g
+    out = f.astype(np.float32) * (1 - m) + clean.astype(np.float32) * m
+    h, w = C.shape[:2]; X, Y = int(cx - w / 2), int(cy - h / 2)
+    A = np.zeros((H, W), np.float32); A[Y:Y + h, X:X + w] = C[..., 3]
+    RGB = np.zeros((H, W, 3), np.float32); RGB[Y:Y + h, X:X + w] = C[..., :3]
+    # thickness: a darker side face just below the top face
+    side = np.clip(cv2.warpAffine(A, np.float32([[1, 0, 0], [0, 1, 7]]), (W, H)) - A, 0, 1)
+    sideC = cv2.GaussianBlur(RGB, (0, 0), 3) * 0.38 + np.array([2, 6, 16.])                   # underside lit by the coal
+    shadow = cv2.GaussianBlur(cv2.warpAffine(A, np.float32([[1, 0, 6], [0, 1, 22]]), (W, H)), (0, 0), 10)
+    out *= (1 - 0.55 * np.clip(shadow - A, 0, 1))[..., None]
+    out = out * (1 - side[..., None]) + sideC * side[..., None]
+    # light on the top face: key from the upper left, coal bounce on the lower edge
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    key = 1.12 - 0.22 * np.clip((xx - X) / max(w, 1), 0, 1)
+    lower = np.clip(A - cv2.warpAffine(A, np.float32([[1, 0, 0], [0, 1, -14]]), (W, H)), 0, 1)
+    top = RGB * key[..., None] * Lgain + cv2.GaussianBlur(lower, (0, 0), 3)[..., None] * np.array([0, 8, 24.])
+    top += cv2.GaussianBlur(np.random.default_rng(2).normal(0, 1, (H, W)).astype(np.float32), (0, 0), 0.7)[..., None] * 3.0
+    out = out * (1 - A[..., None]) + top * A[..., None]
+    return np.clip(out, 0, 255).astype(np.uint8), A
+def compose_many(f, clean, items):
+    o = f; Aall = np.zeros(f.shape[:2], np.float32); first = True
+    for name, L, ang, cx, cy, sq, flip in items:
+        C = piece_rgba(name, L, ang, sq, flip)
+        if first: o, A = compose(o, clean, C, cx, cy); first = False
+        else:
+            H, W = f.shape[:2]; o, A = compose(o, o, C, cx, cy)
+        Aall = np.maximum(Aall, A)
+    return o, Aall
+if __name__ == '__main__':
+    f = cv2.imread(sys.argv[1]); a = sys.argv[3:]; sq = float(a[5]) if len(a) > 5 else 0.78
+    C = piece_rgba(a[0], float(a[1]), float(a[2]), sq); o, A = compose(f, cp.clean_plate(f), C, float(a[3]), float(a[4]))
+    cv2.imwrite(sys.argv[2], o)
+    m = cp.ai_mask(*f.shape[:2]) > 0; print('AI mask covered', round(float(((A > 0.5) & m).sum() / m.sum()), 3))
+
+def clean_plate2(f):
+    """tight mask (the AI wood only) -> smooth fill at half res + real ash/bokeh grain copied from an unmasked offset patch"""
+    import reskin as rk
+    H, W = f.shape[:2]; m = cv2.dilate(rk.wood_mask(f), np.ones((9, 9), np.uint8))
+    sm = cv2.inpaint(cv2.resize(f, None, fx=0.5, fy=0.5), cv2.resize(m * 255, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST), 14, cv2.INPAINT_NS)
+    sm = cv2.GaussianBlur(cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC).astype(np.float32), (0, 0), 3)
+    ff = f.astype(np.float32); hp = ff - cv2.GaussianBlur(ff, (0, 0), 3)
+    src = np.roll(hp, 230, axis=0)                                       # grain from 230 px lower (bowl floor, same focus band)
+    out = np.where(m[..., None] > 0, sm + src * 0.9, ff)
+    return np.clip(out, 0, 255).astype(np.uint8), m
+
+def clean_plate3(f, cx=515):
+    """tight AI-wood mask -> smooth NS fill (low freq) + real speckle/ash detail mirrored across the bowl's vertical axis (high freq)"""
+    import reskin as rk
+    H, W = f.shape[:2]; m = cv2.dilate(rk.wood_mask(f), np.ones((9, 9), np.uint8))
+    sm = cv2.inpaint(cv2.resize(f, None, fx=0.5, fy=0.5), cv2.resize(m * 255, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST), 14, cv2.INPAINT_NS)
+    sm = cv2.GaussianBlur(cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC).astype(np.float32), (0, 0), 4)
+    ff = f.astype(np.float32); hp = ff - cv2.GaussianBlur(ff, (0, 0), 4)
+    xs = np.clip(2 * cx - np.arange(W), 0, W - 1).astype(np.float32); mx = np.tile(xs, (H, 1)); my = np.tile(np.arange(H, dtype=np.float32)[:, None], (1, W))
+    hpm = cv2.remap(hp, mx, my, cv2.INTER_LINEAR); mm = cv2.remap(m.astype(np.float32), mx, my, cv2.INTER_NEAREST)
+    hpm *= (1 - mm)[..., None]
+    out = np.where(m[..., None] > 0, sm + hpm, ff)
+    A = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2)[..., None]; out = ff * (1 - A) + out * A
+    return np.clip(out, 0, 255).astype(np.uint8), m

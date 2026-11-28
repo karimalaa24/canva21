@@ -9,7 +9,9 @@ AI = np.array([[205, 1085], [250, 1040], [360, 968], [470, 915], [560, 866], [65
 def ai_mask(H, W):
     m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [AI], 255); return cv2.dilate(m, np.ones((15, 15), np.uint8))
 def clean_plate(f0):
-    m = ai_mask(*f0.shape[:2]); return cv2.inpaint(f0, m, 9, cv2.INPAINT_TELEA)
+    m = ai_mask(*f0.shape[:2]); sm = cv2.inpaint(cv2.resize(f0, None, fx=0.5, fy=0.5), cv2.resize(m, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST), 12, cv2.INPAINT_NS)
+    sm = cv2.GaussianBlur(cv2.resize(sm, (f0.shape[1], f0.shape[0]), interpolation=cv2.INTER_CUBIC), (0, 0), 2.5)
+    return np.where(m[..., None] > 0, sm, f0)
 # (piece, length px, angle, cx, cy, flip)  -- two real shards lying across the coal, same footprint as the AI chip
 LAYOUT = [('B_04', 470, 20, 400, 1005, False), ('A_01', 640, 22, 590, 915, False)]
 def piece_layer(H, W, ANG=-27, SC=0.98, SQ=0.66, CX=512, CY=962):
