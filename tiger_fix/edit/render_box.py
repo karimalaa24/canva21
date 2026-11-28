@@ -3,7 +3,7 @@
 (heap + caption excluded), then the burned-in caption is put back on top. Free, local."""
 import cv2, numpy as np, subprocess, sys
 src, out = sys.argv[1:3]; A0, A1 = 660, 702
-f0 = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660.png'); F = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660_filled.png')
+f0 = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660.png'); F = cv2.imread('/home/user/canva21/tiger_fix/src/box_f660_filled_veins.png')
 H, W = f0.shape[:2]
 heap = (np.abs(F.astype(int) - f0.astype(int)).sum(2) > 6).astype(np.uint8)
 heap = cv2.morphologyEx(heap, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
