@@ -135,3 +135,37 @@ def compose2(f, clean, C, cx, cy, wood_m):
     ring = np.clip(cv2.dilate(A, np.ones((5, 5), np.uint8)) - cv2.erode(A, np.ones((5, 5), np.uint8)), 0, 1)[..., None]
     o = o * (1 - ring * 0.6) + cv2.GaussianBlur(o, (0, 0), 1.4) * ring * 0.6
     return np.clip(o, 0, 255).astype(np.uint8), A
+
+def burn(o, A, k=0, coal_x=(270, 760), coal_y=1000):
+    """oud starting to melt on the coal: charred underside where it touches the ember, wet glistening resin beads
+    (oil sweating out), a thin glowing ember line at the contact edge. k = frame index (beads glisten / ember flickers)."""
+    H, W = A.shape; o = o.astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    over = ((xx > coal_x[0]) & (xx < coal_x[1])).astype(np.float32); over = cv2.GaussianBlur(over, (0, 0), 25)
+    # distance up from the piece's lower outline
+    low = np.clip(A - cv2.warpAffine(A, np.float32([[1, 0, 0], [0, 1, -1]]), (W, H)), 0, 1)
+    edge = np.clip(cv2.GaussianBlur(low, (0, 0), 2.5) * 4, 0, 1); zone = np.clip(cv2.GaussianBlur(low, (0, 0), 22) * 45, 0, 1) * A * over
+    # 1) charring: darker, slightly desaturated, toward the coal
+    lab = cv2.cvtColor(np.clip(o, 0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB).astype(np.float32)
+    lab[..., 0] *= (1 - 0.55 * zone); lab[..., 1] = 128 + (lab[..., 1] - 128) * (1 - 0.4 * zone); lab[..., 2] = 128 + (lab[..., 2] - 128) * (1 - 0.3 * zone)
+    o = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
+    # 2) melting resin: dark wet beads with a warm specular point that glistens over time
+    rng = np.random.default_rng(11); beads = np.zeros((H, W), np.float32); spec = np.zeros((H, W), np.float32)
+    ys, xs = np.where(zone > 0.35)
+    if len(ys):
+        idx = rng.choice(len(ys), min(110, len(ys)), replace=False)
+        for j, i in enumerate(idx):
+            r = rng.uniform(2.5, 6.5); cx, cy = xs[i], ys[i]
+            cv2.circle(beads, (int(cx), int(cy)), int(r + 1), 1.0, -1)
+            ph = rng.uniform(0, 6.28); g = 0.55 + 0.45 * np.sin(k * 0.35 + ph)
+            cv2.circle(spec, (int(cx - r * 0.35), int(cy - r * 0.35)), max(1, int(r * 0.35)), g, -1)
+    beads = cv2.GaussianBlur(beads, (0, 0), 1.2) * A; spec = cv2.GaussianBlur(spec, (0, 0), 1.0) * A
+    o = o * (1 - 0.35 * beads[..., None]) + np.array([10, 18, 30.]) * 0.0
+    o = o + spec[..., None] * np.array([150, 200, 235.])                     # warm highlight of the oily resin
+    # 3) wet sheen band just above the contact
+    sheen = cv2.GaussianBlur(np.clip(cv2.GaussianBlur(low, (0, 0), 9) * 25, 0, 1) * A * over, (0, 0), 3)
+    o = o + sheen[..., None] * np.array([18, 34, 52.]) * (0.8 + 0.2 * np.sin(k * 0.21))
+    # 4) thin ember glow on the very edge touching the coal (flicker)
+    fl = 0.75 + 0.25 * np.sin(k * 0.9) * np.sin(k * 0.37 + 1)
+    o = o + (edge * over)[..., None] * np.array([10, 70, 230.]) * 0.75 * fl
+    return np.clip(o, 0, 255).astype(np.uint8)

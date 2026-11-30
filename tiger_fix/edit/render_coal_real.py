@@ -15,6 +15,6 @@ while True:
         cl, _ = cr.clean_plate3(f) if False else (None, None)
         import reskin as rk
         rk_wm = rk.wood_mask; rk.wood_mask = lambda ff: M; cl, _ = cr.clean_plate3(f); rk.wood_mask = rk_wm
-        f, _ = cr.compose2(f, cl, C, 545, 952, M)
+        f, Ab = cr.compose2(f, cl, C, 545, 952, M); f = cr.burn(f, Ab, i - A0)
     p.stdin.write(f.tobytes()); i += 1
 p.stdin.close(); p.wait(); print('frames', i)
