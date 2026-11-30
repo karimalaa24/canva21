@@ -103,3 +103,35 @@ def clean_plate3(f, cx=515):
     out = np.where(m[..., None] > 0, sm + hpm, ff)
     A = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2)[..., None]; out = ff * (1 - A) + out * A
     return np.clip(out, 0, 255).astype(np.uint8), m
+
+def compose2(f, clean, C, cx, cy, wood_m):
+    """better integration: scene shading of the original chip (3D light/falloff) on the real piece, fine real-wood micro
+    detail from the approved heap (upscaling softness), matched grain, softer DOF edge, ambient occlusion at the coal."""
+    import reskin as rk
+    H, W = f.shape[:2]
+    out, A = compose(f, clean, C, cx, cy)
+    L = cv2.cvtColor(f, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    # shading map from the original chip (low freq), extended outside its outline
+    m8 = (wood_m > 0).astype(np.uint8); lo = cv2.GaussianBlur(L, (0, 0), 14)
+    sm = cv2.inpaint(np.clip(lo, 0, 255).astype(np.uint8), ((1 - m8) * 255).astype(np.uint8), 25, cv2.INPAINT_TELEA).astype(np.float32)
+    sm = cv2.GaussianBlur(sm, (0, 0), 10); shade = np.clip(sm / (sm[m8 > 0].mean() + 1e-3), 0.72, 1.3)
+    # fine real-wood detail (approved heap material) aligned to the piece axis
+    ys, xs = np.where(A > 0.5); tex = rk.tiger_texture_heap(H, W, (xs.mean(), ys.mean()), (380, 185, 880, 320), 8.0, 23.0, 700, 260).astype(np.float32)
+    tl = cv2.cvtColor(np.clip(tex, 0, 255).astype(np.uint8), cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    det = tl - cv2.GaussianBlur(tl, (0, 0), 2.5)
+    lab = cv2.cvtColor(out, cv2.COLOR_BGR2LAB).astype(np.float32)
+    Ain = cv2.erode((A > 0.5).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    Ain = cv2.GaussianBlur(Ain, (0, 0), 2)
+    lab[..., 0] = lab[..., 0] * (1 + (shade - 1) * Ain) + det * 0.55 * Ain
+    # ambient occlusion where the piece meets the coal (lower outline)
+    low = np.clip(A - cv2.warpAffine(A, np.float32([[1, 0, 0], [0, 1, -22]]), (W, H)), 0, 1)
+    lab[..., 0] -= cv2.GaussianBlur(low, (0, 0), 6) * 14
+    o = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
+    # grain matched to the plate (noise std of a flat bokeh patch)
+    ref = f[300:500, 820:1000].astype(np.float32); sd = (ref - cv2.GaussianBlur(ref, (0, 0), 1.5)).std()
+    n = cv2.GaussianBlur(np.random.default_rng(7).normal(0, 1, (H, W)).astype(np.float32), (0, 0), 0.6)[..., None] * sd * 1.1
+    o = o + n * A[..., None]
+    # depth of field: soften only the outline ring a touch
+    ring = np.clip(cv2.dilate(A, np.ones((5, 5), np.uint8)) - cv2.erode(A, np.ones((5, 5), np.uint8)), 0, 1)[..., None]
+    o = o * (1 - ring * 0.6) + cv2.GaussianBlur(o, (0, 0), 1.4) * ring * 0.6
+    return np.clip(o, 0, 255).astype(np.uint8), A
