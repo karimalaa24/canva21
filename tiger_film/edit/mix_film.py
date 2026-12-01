@@ -10,9 +10,10 @@ def put(buf, x, t, g=1.0, fade_in=0.01, fade_out=0.05):
     if fo: x[-fo:] *= np.linspace(1, 0, fo)[:, None]
     n = min(len(x), N - i); buf[i:i + n] += x[:n]
 db = lambda d: 10 ** (d / 20)
-vo = np.zeros((N, 2), np.float32); put(vo, rd(K + 'vo/vo_a.wav'), 0.4); put(vo, rd(K + 'vo/vo_b.wav'), 17.4)
+vo = np.zeros((N, 2), np.float32); put(vo, rd(K + 'vo/vo_a.wav'), 0.55); put(vo, rd(K + 'vo/vo_b.wav'), 17.4)
 fx = np.zeros((N, 2), np.float32); A = K + 'audio/'
-put(fx, rd(A + 'sfx_steps.mp3'), 0.0, db(14), 0.01, 0.3)
+put(fx, rd(A + 'sfx_room.mp3'), 0.0, db(4), 0.4, 1.0)
+put(fx, rd(A + 'sfx_inhale.mp3')[:int(0.95 * sr)], 0.0, db(6), 0.08, 0.25)     # the man breathes in the scent, then the first thought
 put(fx, rd(A + 'sfx_whoosh.mp3'), 5.55, db(-4), 0.05, 0.4)
 put(fx, rd(A + 'sfx_jungle.mp3'), 6.0, db(10), 0.6, 1.2)
 put(fx, rd(A + 'sfx_growl.mp3'), 10.1, db(2), 0.05, 0.5)
