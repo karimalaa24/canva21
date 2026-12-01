@@ -18,16 +18,16 @@ def frames(p):
         if not ok: break
         fr.append(cover(im))
     return fr
-C = {n: frames(K + 'clips/%s.mp4' % n) for n in ('c1_man_v3', 'c2_close', 'c3_forest', 'c4_tiger', 'c5_trunk', 'c6_floor')}
+C = {n: frames(K + 'clips/%s.mp4' % n) for n in ('c1_man_smoke', 'c2_close', 'c3_forest', 'c4_tiger', 'c5_trunk', 'c6_floor')}
 ST = {n: cover(cv2.imread(K + 'images/%s.png' % n)) for n in ('t06_moss_final', 't07_box_final')}
 # (start, end, kind, src, a, b, zoom0, zoom1, centre)   clip: a = source start s, b = speed ; still: push
-SC = [(0.0, 3.6, 'clip', 'c1_man_v3', 0.0, 0.84, 1.0, 1.04, (540, 900)),
+SC = [(0.0, 3.6, 'clip', 'c1_man_smoke', 0.0, 0.84, 1.0, 1.04, (540, 900)),
       (3.6, 6.0, 'clip', 'c2_close', 1.6, 0.6, 1.0, 1.03, (540, 900)),
       (6.0, 8.9, 'clip', 'c3_forest', 0.0, 1.0, 1.0, 1.0, (540, 960)),
       (8.9, 11.9, 'clip', 'c4_tiger', 0.0, 1.0, 1.0, 1.0, (540, 960)),
       (11.9, 14.6, 'clip', 'c5_trunk', 0.2, 1.0, 1.0, 1.0, (540, 960)),
       (14.6, 17.4, 'clip', 'c6_floor', 0.0, 1.0, 1.0, 1.0, (540, 960)),
-      (17.4, 19.6, 'clip', 'c1_man_v3', 0.6, 0.85, 1.25, 1.32, (540, 700)),
+      (17.4, 19.6, 'clip', 'c1_man_smoke', 0.6, 0.85, 1.25, 1.32, (540, 700)),
       (19.6, 22.1, 'still', 't07_box_final', 0, 0, 1.0, 1.08, (545, 1010)),
       (22.1, 23.4, 'clip', 'c3_forest', 1.6, 1.0, 1.0, 1.04, (540, 960)),          # «من قلب الغابة»
       (23.4, END, 'still', 't07_box_final', 0, 0, 1.85, 2.05, (545, 1040))]          # «لين مجلسك… اطلبه الحين»
